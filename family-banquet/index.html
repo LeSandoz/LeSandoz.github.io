@@ -1046,9 +1046,11 @@
     const side = document.getElementById("tSide").value;
     const category = document.getElementById("tCategory").value;
     const oldName = document.getElementById("editTableOldName").value;
+    if (state.tables.some(t => t.name === name && t.name !== oldName)) return alert("桌子名稱不能重複，請換一個名稱");
     if (oldName) {
+      const orig = state.tables.find(item => item.name === oldName);
       const seated = state.guests.filter(g => g.table === oldName).reduce((sum, g) => sum + (Number(g.seats) || 0), 0);
-      if (capacity < seated) return alert(`這桌目前已入座 ${seated} 人，人數上限不能小於 ${seated}`);
+      if (orig && capacity !== orig.capacity && capacity < seated) return alert(`這桌目前已入座 ${seated} 人，人數上限不能小於 ${seated}`);
       closeModal("addTableModal");
       setSyncStatus("saving", "↻ 儲存桌次中...");
       const res = await apiCall({ action: "updateTable", oldName, table: { name, side, category, capacity } });
