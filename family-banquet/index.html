@@ -181,6 +181,7 @@
     .guest-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
     .guest-card.side-groom { border-left-color: var(--groom-blue); }
     .guest-card.side-bride { border-left-color: var(--bride-pink); }
+    .guest-card.side-both { border-left-color: var(--sage); }
     .guest-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .guest-name { font-weight: 700; font-size: 14px; }
     .seat-badge {
@@ -191,6 +192,7 @@
     .tag { padding: 2px 7px; border-radius: 6px; background: #F3EFEA; color: var(--text-muted); }
     .tag.groom { background: var(--groom-bg); color: var(--groom-blue); }
     .tag.bride { background: var(--bride-bg); color: var(--bride-pink); }
+    .tag.both { background: var(--sage-bg); color: var(--sage); }
     .tag.diet { background: #FFF3D6; color: #8C5E1A; }
     .tag.table-tag { background: var(--sage-bg); color: var(--sage); font-weight: 500; }
 
@@ -335,6 +337,11 @@
       background: var(--groom-bg);
       border-color: var(--groom-blue);
       color: var(--groom-blue);
+    }
+    .seat-dot.occupied.both-seat {
+      background: var(--sage-bg);
+      border-color: var(--sage);
+      color: var(--sage);
     }
 
     /* 圓桌下方入座名單條 */
@@ -752,7 +759,7 @@
 
     filtered.forEach(g => {
       const card = document.createElement("div");
-      const sideClass = g.side === "男方" ? "side-groom" : (g.side === "女方" ? "side-bride" : "");
+      const sideClass = g.side === "男方" ? "side-groom" : (g.side === "女方" ? "side-bride" : (g.side === "雙方共同" ? "side-both" : ""));
       card.className = `guest-card ${sideClass}`;
       card.draggable = true;
       card.ondragstart = (e) => handleDragStart(e, g.rowIndex);
@@ -761,7 +768,7 @@
       const tableOptions = `<option value="">未排桌</option>` +
         state.tables.map(t => `<option value="${escapeHtml(t.name)}" ${g.table === t.name ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("");
 
-      const sideTagClass = g.side === "男方" ? "groom" : (g.side === "女方" ? "bride" : "");
+      const sideTagClass = g.side === "男方" ? "groom" : (g.side === "女方" ? "bride" : (g.side === "雙方共同" ? "both" : ""));
       card.innerHTML = `
         <div class="guest-card-top">
           <span class="guest-name">${escapeHtml(g.name)}</span>
@@ -839,7 +846,7 @@
       const y = cy + radius * Math.sin(angle);
       const occupant = seatSlots[i];
       if (occupant) {
-        const groomCls = occupant.side === "男方" ? "groom-seat" : "";
+        const groomCls = occupant.side === "男方" ? "groom-seat" : (occupant.side === "雙方共同" ? "both-seat" : "");
         dotsHtml += `<div class="seat-dot occupied ${groomCls}" style="left:${x}px; top:${y}px" title="${escapeHtml(occupant.guest.name)}（點擊編輯）" onclick="openGuestModalByRow(${occupant.guest.rowIndex})">${escapeHtml(occupant.label)}</div>`;
       } else {
         dotsHtml += `<div class="seat-dot" style="left:${x}px; top:${y}px">${i + 1}</div>`;
