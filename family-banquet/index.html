@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>歸台家宴・親友座位安排圖</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-cream: #FAF7F2;
+      --bg-card: #FFFFFF;
+      --rosewood: #9E4756;
+      --rosewood-light: #F9ECEE;
+      --rosewood-border: #E5C2C8;
+      --groom-blue: #3B6E8C;
+      --groom-bg: #EDF4F8;
+      --bride-pink: #B85D6F;
+      --bride-bg: #FCF0F2;
+      --gold: #C59B5F;
+      --gold-light: #FBF6EC;
+      --sage: #587564;
+      --sage-bg: #EEF4F0;
+      --text-main: #2F2A28;
+      --text-muted: #786E6A;
+      --border-soft: #E8E0D5;
+      --shadow-sm: 0 2px 8px rgba(47, 42, 40, 0.06);
+      --shadow-md: 0 8px 24px rgba(47, 42, 40, 0.09);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: var(--bg-cream);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 登入遮罩 */
+    #loginOverlay {
+      position: fixed; inset: 0;
+      background: rgba(250, 247, 242, 0.96);
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 999; padding: 20px;
+    }
+    .login-box {
+      background: #fff;
+      border: 1px solid var(--border-soft);
+      border-radius: 20px;
+      padding: 36px 32px;
+      max-width: 420px; width: 100%;
+      box-shadow: var(--shadow-md);
+      text-align: center;
+    }
+    .login-box h1 {
+      font-family: 'Noto Serif TC', serif;
+      color: var(--rosewood);
+      font-size: 24px; margin-bottom: 8px;
+    }
+    .login-box p { color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+    .form-group { text-align: left; margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text-muted); }
+    .form-group input, .form-group select {
+      width: 100%; padding: 10px 14px;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px; font-size: 14px;
+      font-family: inherit;
+      background: #FFFDFB;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none; border-color: var(--rosewood);
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 18px; border-radius: 10px; border: none;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+      font-family: inherit; transition: all 0.18s ease;
+    }
+    .btn-primary { background: var(--rosewood); color: #fff; }
+    .btn-primary:hover { background: #863947; transform: translateY(-1px); }
+    .btn-outline { background: #fff; border: 1px solid var(--border-soft); color: var(--text-main); }
+    .btn-outline:hover { background: var(--bg-cream); border-color: var(--gold); }
+    .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+
+    /* 頂部導覽列 */
+    header {
+      background: #fff;
+      border-bottom: 1px solid var(--border-soft);
+      padding: 14px 20px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: var(--gold-light); color: #8A6530;
+      border: 1px solid #E6D2B5;
+      padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 500;
+    }
+    .brand h2 { font-family: 'Noto Serif TC', serif; font-size: 19px; color: var(--rosewood); }
+    .stats-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .stat-pill {
+      background: var(--bg-cream); border: 1px solid var(--border-soft);
+      padding: 5px 10px; border-radius: 99px; font-size: 12px;
+    }
+    .stat-pill strong { color: var(--rosewood); }
+    .sync-status {
+      font-size: 12px; padding: 5px 10px; border-radius: 99px;
+      background: var(--sage-bg); color: var(--sage); font-weight: 500;
+    }
+    .sync-status.saving { background: var(--gold-light); color: #9A6D29; }
+    .sync-status.error { background: #FDECEA; color: #B42318; }
+
+    /* 主版面：左側名單池 + 右側宴會廳圓桌平面圖 */
+    .workspace {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      flex: 1;
+      min-height: calc(100vh - 68px);
+    }
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    /* 左側賓客池 */
+    .sidebar {
+      background: #fff;
+      border-right: 1px solid var(--border-soft);
+      padding: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+      max-height: calc(100vh - 68px);
+      position: sticky; top: 68px;
+    }
+    @media (max-width: 960px) {
+      .sidebar { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--border-soft); }
+    }
+    .sidebar-header { display: flex; justify-content: space-between; align-items: center; }
+    .sidebar-header h3 { font-size: 16px; font-weight: 700; }
+    .filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 5px 10px; border-radius: 99px; font-size: 12px;
+      border: 1px solid var(--border-soft); background: var(--bg-cream);
+      color: var(--text-muted); cursor: pointer;
+    }
+    .tab-btn.active { background: var(--rosewood); color: #fff; border-color: var(--rosewood); }
+    .search-input {
+      width: 100%; padding: 8px 12px;
+      border: 1px solid var(--border-soft); border-radius: 10px; font-size: 13px;
+    }
+    .guest-pool {
+      flex: 1; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 4px 2px;
+      min-height: 120px;
+      border-radius: 12px;
+      transition: background 0.2s;
+    }
+    .guest-pool.drag-over {
+      background: var(--rosewood-light);
+      outline: 2px dashed var(--rosewood);
+    }
+
+    /* 賓客卡片 */
+    .guest-card {
+      background: #FFFDFB;
+      border: 1px solid var(--border-soft);
+      border-left: 4px solid var(--gold);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: grab;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.15s, box-shadow 0.15s;
+      user-select: none;
+    }
+    .guest-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .guest-card.side-groom { border-left-color: var(--groom-blue); }
+    .guest-card.side-bride { border-left-color: var(--bride-pink); }
+    .guest-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .guest-name { font-weight: 700; font-size: 14px; }
+    .seat-badge {
+      background: var(--bg-cream); border: 1px solid var(--border-soft);
+      padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600;
+    }
+    .guest-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; font-size: 11px; align-items: center; }
+    .tag { padding: 2px 7px; border-radius: 6px; background: #F3EFEA; color: var(--text-muted); }
+    .tag.groom { background: var(--groom-bg); color: var(--groom-blue); }
+    .tag.bride { background: var(--bride-bg); color: var(--bride-pink); }
+    .tag.diet { background: #FFF3D6; color: #8C5E1A; }
+    .tag.table-tag { background: var(--sage-bg); color: var(--sage); font-weight: 500; }
+
+    /* 手機快速選桌下拉（方便觸控直接換桌） */
+    .quick-table-select {
+      padding: 3px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border-soft);
+      background: #fff;
+      font-size: 11px;
+      color: var(--text-main);
+      font-family: inherit;
+    }
+
+    /* 右側宴會廳平面畫布 */
+    .hall-canvas {
+      padding: 20px 16px 60px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 22px;
+      align-items: center;
+    }
+    .stage-banner {
+      width: 100%; max-width: 960px;
+      background: linear-gradient(135deg, #9E4756 0%, #B86472 100%);
+      color: #fff; text-align: center;
+      padding: 14px 16px; border-radius: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .stage-banner h3 { font-family: 'Noto Serif TC', serif; font-size: 17px; letter-spacing: 1px; }
+    .stage-banner span { font-size: 12px; opacity: 0.92; }
+
+    .zone-section {
+      width: 100%; max-width: 1060px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .zone-header {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 8px;
+    }
+    .zone-title {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 16px; font-weight: 700; color: var(--text-main);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .hall-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      width: 100%; max-width: 1060px;
+    }
+    @media (max-width: 1180px) {
+      .hall-split { grid-template-columns: 1fr; }
+    }
+    .zone-box {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--border-soft);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .zone-box.groom-zone { border-top: 4px solid var(--groom-blue); }
+    .zone-box.bride-zone { border-top: 4px solid var(--bride-pink); }
+    .zone-box.main-zone { border-top: 4px solid var(--gold); max-width: 540px; width: 100%; }
+
+    .tables-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      justify-items: center;
+    }
+
+    /* 視覺化圓桌卡片 */
+    .round-table-card {
+      background: #fff;
+      border: 2px solid var(--border-soft);
+      border-radius: 20px;
+      padding: 14px;
+      width: 100%; max-width: 265px;
+      display: flex; flex-direction: column; align-items: center;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.2s ease;
+    }
+    .round-table-card.drag-over {
+      border-color: var(--rosewood);
+      background: var(--rosewood-light);
+      transform: scale(1.02);
+      box-shadow: var(--shadow-md);
+    }
+    .round-table-card.over-capacity { border-color: #D92D20; background: #FFF8F7; }
+    .round-table-card.full-capacity { border-color: var(--sage); }
+
+    /* 圓桌幾何環繞區 */
+    .round-visual {
+      position: relative;
+      width: 224px; height: 224px;
+      margin: 6px 0;
+    }
+    .table-center-circle {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 112px; height: 112px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #FFFDFB, #F5EFE6);
+      border: 2px solid var(--gold);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 8px;
+      box-shadow: inset 0 2px 6px rgba(197, 155, 95, 0.15);
+    }
+    .table-center-circle h4 { font-size: 14px; font-weight: 700; color: var(--text-main); line-height: 1.25; }
+    .table-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .table-count {
+      margin-top: 4px; font-size: 12px; font-weight: 700;
+      padding: 2px 8px; border-radius: 99px;
+      background: var(--sage-bg); color: var(--sage);
+    }
+    .over-capacity .table-count { background: #FDECEA; color: #B42318; }
+
+    /* 環繞 10 個椅子節點 */
+    .seat-dot {
+      position: absolute;
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: #F6F3EE;
+      border: 1.5px dashed #CFC6BA;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 600; color: #9E948B;
+      text-align: center; line-height: 1.1; padding: 2px;
+      overflow: hidden;
+      transition: all 0.2s;
+    }
+    .seat-dot.occupied {
+      background: var(--rosewood-light);
+      border: 1.5px solid var(--rosewood);
+      color: var(--rosewood);
+      cursor: pointer;
+    }
+    .seat-dot.occupied.groom-seat {
+      background: var(--groom-bg);
+      border-color: var(--groom-blue);
+      color: var(--groom-blue);
+    }
+
+    /* 圓桌下方入座名單條 */
+    .table-guest-list {
+      width: 100%;
+      display: flex; flex-direction: column; gap: 5px;
+      margin-top: 6px;
+      border-top: 1px dashed var(--border-soft);
+      padding-top: 8px;
+    }
+    .mini-guest-pill {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--bg-cream);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: grab;
+    }
+    .mini-guest-pill:hover { border-color: var(--rosewood); }
+    .mini-actions { display: flex; align-items: center; gap: 4px; }
+    .icon-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-muted); font-size: 13px; padding: 0 3px;
+    }
+    .icon-btn:hover { color: var(--rosewood); }
+
+    /* Modal 彈窗 */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(47, 42, 40, 0.45);
+      display: none; align-items: center; justify-content: center;
+      z-index: 500; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff; border-radius: 18px;
+      padding: 24px; max-width: 460px; width: 100%;
+      box-shadow: var(--shadow-md);
+      max-height: 90vh; overflow-y: auto;
+    }
+    .modal-card h3 { font-family: 'Noto Serif TC', serif; color: var(--rosewood); margin-bottom: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  </style>
+</head>
+<body>
+
+<!-- 登入驗證畫面 -->
+<div id="loginOverlay">
+  <div class="login-box">
+    <h1>歸台家宴・座位規劃圖</h1>
+    <p>在美完婚・回台暖心款待親友<br>資料即時同步至 Google 試算表</p>
+    <div class="form-group" id="urlInputGroup" style="display:none;">
+      <label>Google Apps Script 網址</label>
+      <input type="url" id="gasUrlInput" />
+    </div>
+    <div class="form-group">
+      <label>家宴管理密碼</label>
+      <input type="password" id="passcodeInput" placeholder="請輸入你在 Apps Script 設定的密碼" />
+    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="handleLogin()">進入家宴座位表</button>
+    <p id="loginError" style="color:#B42318; margin-top:12px; margin-bottom:0; font-size:13px;"></p>
+  </div>
+</div>
+
+<!-- 頂部工具列 -->
+<header>
+  <div class="brand">
+    <span class="brand-badge">在美完婚・歸台家宴</span>
+    <h2>親友團聚座位圖</h2>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-pill">總佔位：<strong id="statTotalSeats">0</strong> 人</div>
+    <div class="stat-pill">已入座：<strong id="statSeated">0</strong> 人</div>
+    <div class="stat-pill">未排桌：<strong id="statUnseated">0</strong> 人</div>
+    <span id="syncStatus" class="sync-status">● 已與試算表同步</span>
+    <button class="btn btn-outline btn-sm" onclick="openAddTableModal()">＋ 擴充新桌</button>
+    <button class="btn btn-primary btn-sm" onclick="openGuestModal()">＋ 新增賓客</button>
+  </div>
+</header>
+
+<!-- 主工作區 -->
+<div class="workspace">
+  <!-- 左側：賓客池 -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h3>賓客名單池</h3>
+      <span style="font-size:12px; color:var(--text-muted)">電腦拖曳／手機點選桌次</span>
+    </div>
+    <div class="filter-tabs" id="filterTabs">
+      <button class="tab-btn active" data-filter="unseated">未排桌</button>
+      <button class="tab-btn" data-filter="all">全部名單</button>
+      <button class="tab-btn" data-filter="男方">男方</button>
+      <button class="tab-btn" data-filter="女方">女方</button>
+      <button class="tab-btn" data-filter="親戚">親戚</button>
+      <button class="tab-btn" data-filter="好友">好友</button>
+    </div>
+    <input type="text" id="searchInput" class="search-input" placeholder="搜尋姓名、關係或備註..." oninput="renderAll()" />
+    <div id="guestPool" class="guest-pool"
+         ondragover="handleDragOver(event)"
+         ondragleave="handleDragLeave(event)"
+         ondrop="handleDropToUnseated(event)">
+    </div>
+  </aside>
+
+  <!-- 右側：視覺化圓桌宴會廳 -->
+  <main class="hall-canvas">
+    <div class="stage-banner">
+      <h3>🥂 敬酒致詞區 ＆ 溫馨投影幕</h3>
+      <span>電腦可直接拖拉賓客卡片進圓桌・手機可在卡片下拉選單快速入座</span>
+    </div>
+
+    <!-- 主桌區 -->
+    <div class="zone-box main-zone">
+      <div class="zone-header">
+        <div class="zone-title">👑 主桌區（雙方長輩與新人）</div>
+      </div>
+      <div class="tables-grid" id="zoneMain"></div>
+    </div>
+
+    <!-- 左右分區：男方 vs 女方 -->
+    <div class="hall-split">
+      <div class="zone-box groom-zone">
+        <div class="zone-header">
+          <div class="zone-title" style="color:var(--groom-blue)">💙 男方親友區（親戚 ／ 好友）</div>
+        </div>
+        <div class="tables-grid" id="zoneGroom"></div>
+      </div>
+
+      <div class="zone-box bride-zone">
+        <div class="zone-header">
+          <div class="zone-title" style="color:var(--bride-pink)">💖 女方親友區（親戚 ／ 好友）</div>
+        </div>
+        <div class="tables-grid" id="zoneBride"></div>
+      </div>
+    </div>
+
+    <!-- 預備與其他擴充桌 -->
+    <div class="zone-section">
+      <div class="zone-header">
+        <div class="zone-title">🌿 預備桌 ＆ 彈性擴充區</div>
+        <button class="btn btn-outline btn-sm" onclick="openAddTableModal()">＋ 新增一張桌子</button>
+      </div>
+      <div class="tables-grid" id="zoneReserve"></div>
+    </div>
+  </main>
+</div>
+
+<!-- 新增 / 編輯賓客彈窗 -->
+<div class="modal-backdrop" id="guestModal">
+  <div class="modal-card">
+    <h3 id="guestModalTitle">新增家宴賓客</h3>
+    <input type="hidden" id="editRowIndex" />
+    <div class="form-group">
+      <label>賓客姓名（或代表人）*</label>
+      <input type="text" id="gName" placeholder="例如：陳大伯、王小明一家" />
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>歸屬方</label>
+        <select id="gSide">
+          <option value="男方">男方</option>
+          <option value="女方">女方</option>
+          <option value="雙方共同">雙方共同</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>關係分類</label>
+        <select id="gCategory">
+          <option value="親戚">親戚</option>
+          <option value="好友">好友</option>
+          <option value="同事">同事</option>
+          <option value="長輩/貴賓">長輩/貴賓</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>預計總人數</label>
+        <input type="number" id="gExpected" value="1" min="1" />
+      </div>
+      <div class="form-group">
+        <label>實際佔位數（不佔位嬰兒填 0）</label>
+        <input type="number" id="gSeats" value="1" min="0" />
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>飲食需求</label>
+        <select id="gDiet">
+          <option value="一般">一般</option>
+          <option value="全素/蛋奶素">全素/蛋奶素</option>
+          <option value="兒童餐">兒童餐</option>
+          <option value="不吃牛">不吃牛</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>需要兒童椅</label>
+        <select id="gHighChair">
+          <option value="否">否</option>
+          <option value="是">是</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>安排桌次</label>
+      <select id="gTable"></select>
+    </div>
+    <div class="form-group">
+      <label>關係細分與備註</label>
+      <input type="text" id="gNote" placeholder="例如：新郎二舅、大學室友、素食1位" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" id="btnDeleteGuest" style="margin-right:auto; color:#B42318; display:none;" onclick="deleteCurrentGuest()">刪除賓客</button>
+      <button class="btn btn-outline" onclick="closeModal('guestModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveGuestForm()">儲存並同步</button>
+    </div>
+  </div>
+</div>
+
+<!-- 擴充新桌次彈窗 -->
+<div class="modal-backdrop" id="addTableModal">
+  <div class="modal-card">
+    <h3>擴充新桌次</h3>
+    <div class="form-group">
+      <label>新桌名稱 *</label>
+      <input type="text" id="tName" placeholder="例如：男方第4桌、大學好友桌" />
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label>分區歸屬</label>
+        <select id="tSide">
+          <option value="男方">男方</option>
+          <option value="女方">女方</option>
+          <option value="雙方">雙方 / 預備</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>主要客群</label>
+        <select id="tCategory">
+          <option value="親戚">親戚</option>
+          <option value="好友">好友</option>
+          <option value="長輩">長輩</option>
+          <option value="綜合">綜合</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>每桌人數上限</label>
+      <input type="number" id="tCapacity" value="10" min="1" max="20" />
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('addTableModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveNewTable()">新增桌子</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyid6pT_GhNeZu2nhSPzD29UxvxHfyXNTtfV_W1rR8fE04s1TpEkVp-bgOsWBWeVZbZBA/exec";
+
+  let state = {
+    gasUrl: DEFAULT_GAS_URL,
+    passcode: sessionStorage.getItem("banquet_passcode") || "",
+    guests: [],
+    tables: [],
+    filter: "unseated",
+    draggedRowIndex: null
+  };
+
+  window.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("gasUrlInput").value = state.gasUrl;
+    if (state.gasUrl && state.passcode) {
+      loadData();
+    }
+
+    document.querySelectorAll("#filterTabs .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#filterTabs .tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.filter = btn.dataset.filter;
+        renderAll();
+      });
+    });
+  });
+
+  function setSyncStatus(type, text) {
+    const el = document.getElementById("syncStatus");
+    el.className = "sync-status " + (type || "");
+    el.textContent = text;
+  }
+
+  async function apiCall(payload) {
+    const res = await fetch(state.gasUrl, {
+      method: "POST",
+      body: JSON.stringify({ ...payload, passcode: state.passcode })
+    });
+    return await res.json();
+  }
+
+  async function handleLogin() {
+    const pass = document.getElementById("passcodeInput").value.trim();
+    const errEl = document.getElementById("loginError");
+    errEl.textContent = "";
+
+    if (!pass) {
+      errEl.textContent = "請輸入管理密碼";
+      return;
+    }
+    state.passcode = pass;
+    errEl.textContent = "連線驗證中...";
+    const ok = await loadData();
+    if (ok) {
+      sessionStorage.setItem("banquet_passcode", pass);
+      document.getElementById("loginOverlay").style.display = "none";
+    } else {
+      errEl.textContent = "密碼錯誤或尚未部署完成，請檢查後重試";
+    }
+  }
+
+  async function loadData() {
+    setSyncStatus("saving", "↻ 讀取試算表中...");
+    try {
+      const data = await apiCall({ action: "getAll" });
+      if (!data.ok) {
+        setSyncStatus("error", "⚠ " + (data.error || "讀取失敗"));
+        return false;
+      }
+      state.guests = data.guests;
+      state.tables = data.tables;
+      document.getElementById("loginOverlay").style.display = "none";
+      setSyncStatus("", "● 已與試算表同步");
+      renderAll();
+      return true;
+    } catch (e) {
+      setSyncStatus("error", "⚠ 無法連線至試算表");
+      return false;
+    }
+  }
+
+  function renderAll() {
+    renderStats();
+    renderGuestPool();
+    renderTables();
+  }
+
+  function renderStats() {
+    let totalSeats = 0, seated = 0, unseated = 0;
+    state.guests.forEach(g => {
+      const s = Number(g.seats) || 0;
+      totalSeats += s;
+      if (g.table) seated += s;
+      else unseated += s;
+    });
+    document.getElementById("statTotalSeats").textContent = totalSeats;
+    document.getElementById("statSeated").textContent = seated;
+    document.getElementById("statUnseated").textContent = unseated;
+  }
+
+  function renderGuestPool() {
+    const pool = document.getElementById("guestPool");
+    const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+    pool.innerHTML = "";
+
+    const filtered = state.guests.filter(g => {
+      if (state.filter === "unseated" && g.table) return false;
+      if ((state.filter === "男方" || state.filter === "女方") && g.side !== state.filter) return false;
+      if ((state.filter === "親戚" || state.filter === "好友") && g.category !== state.filter) return false;
+      if (keyword) {
+        const text = `${g.name} ${g.subNote} ${g.note} ${g.table}`.toLowerCase();
+        if (!text.includes(keyword)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      pool.innerHTML = `<div style="text-align:center; color:var(--text-muted); padding:24px 10px; font-size:13px;">目前沒有符合條件的賓客名單</div>`;
+      return;
+    }
+
+    filtered.forEach(g => {
+      const card = document.createElement("div");
+      const sideClass = g.side === "男方" ? "side-groom" : (g.side === "女方" ? "side-bride" : "");
+      card.className = `guest-card ${sideClass}`;
+      card.draggable = true;
+      card.ondragstart = (e) => handleDragStart(e, g.rowIndex);
+      card.ondblclick = () => openGuestModal(g);
+
+      const tableOptions = `<option value="">未排桌</option>` +
+        state.tables.map(t => `<option value="${escapeHtml(t.name)}" ${g.table === t.name ? "selected" : ""}>${escapeHtml(t.name)}</option>`).join("");
+
+      const sideTagClass = g.side === "男方" ? "groom" : (g.side === "女方" ? "bride" : "");
+      card.innerHTML = `
+        <div class="guest-card-top">
+          <span class="guest-name">${escapeHtml(g.name)}</span>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <span class="seat-badge">${g.seats} 席</span>
+            <button class="icon-btn" title="編輯賓客" onclick="event.stopPropagation(); openGuestModalByRow(${g.rowIndex})">✎</button>
+          </div>
+        </div>
+        <div class="guest-tags">
+          <span class="tag ${sideTagClass}">${escapeHtml(g.side)}・${escapeHtml(g.category)}</span>
+          ${g.diet && g.diet !== "一般" ? `<span class="tag diet">${escapeHtml(g.diet)}</span>` : ""}
+          ${g.highChair === "是" ? `<span class="tag diet">兒童椅</span>` : ""}
+          <select class="quick-table-select" onchange="assignGuestTable(${g.rowIndex}, this.value)">${tableOptions}</select>
+        </div>
+        ${g.note || g.subNote ? `<div style="font-size:12px; color:var(--text-muted); margin-top:5px;">${escapeHtml([g.subNote, g.note].filter(Boolean).join("｜"))}</div>` : ""}
+      `;
+      pool.appendChild(card);
+    });
+  }
+
+  function renderTables() {
+    const zMain = document.getElementById("zoneMain");
+    const zGroom = document.getElementById("zoneGroom");
+    const zBride = document.getElementById("zoneBride");
+    const zReserve = document.getElementById("zoneReserve");
+    zMain.innerHTML = zGroom.innerHTML = zBride.innerHTML = zReserve.innerHTML = "";
+
+    state.tables.forEach(t => {
+      const tableGuests = state.guests.filter(g => g.table === t.name);
+      const usedSeats = tableGuests.reduce((sum, g) => sum + (Number(g.seats) || 0), 0);
+      const card = buildRoundTableCard(t, tableGuests, usedSeats);
+
+      if (t.name.includes("主桌")) {
+        zMain.appendChild(card);
+      } else if (t.side === "男方" || t.name.startsWith("男方")) {
+        zGroom.appendChild(card);
+      } else if (t.side === "女方" || t.name.startsWith("女方")) {
+        zBride.appendChild(card);
+      } else {
+        zReserve.appendChild(card);
+      }
+    });
+  }
+
+  function buildRoundTableCard(table, tableGuests, usedSeats) {
+    const card = document.createElement("div");
+    let statusClass = "";
+    if (usedSeats > table.capacity) statusClass = "over-capacity";
+    else if (usedSeats === table.capacity) statusClass = "full-capacity";
+
+    card.className = `round-table-card ${statusClass}`;
+    card.ondragover = handleDragOver;
+    card.ondragleave = handleDragLeave;
+    card.ondrop = (e) => handleDropToTable(e, table.name);
+
+    const seatSlots = [];
+    tableGuests.forEach(g => {
+      const count = Math.max(0, Number(g.seats) || 0);
+      for (let i = 0; i < count; i++) {
+        seatSlots.push({
+          label: g.name.replace("(範例)", "").trim().slice(0, 3),
+          side: g.side,
+          guest: g
+        });
+      }
+    });
+
+    const totalDots = Math.max(table.capacity, 10);
+    let dotsHtml = "";
+    const cx = 112, cy = 112, radius = 84;
+    for (let i = 0; i < totalDots; i++) {
+      const angle = (2 * Math.PI * i) / totalDots - Math.PI / 2;
+      const x = cx + radius * Math.cos(angle);
+      const y = cy + radius * Math.sin(angle);
+      const occupant = seatSlots[i];
+      if (occupant) {
+        const groomCls = occupant.side === "男方" ? "groom-seat" : "";
+        dotsHtml += `<div class="seat-dot occupied ${groomCls}" style="left:${x}px; top:${y}px" title="${escapeHtml(occupant.guest.name)}（點擊編輯）" onclick="openGuestModalByRow(${occupant.guest.rowIndex})">${escapeHtml(occupant.label)}</div>`;
+      } else {
+        dotsHtml += `<div class="seat-dot" style="left:${x}px; top:${y}px">${i + 1}</div>`;
+      }
+    }
+
+    const listHtml = tableGuests.map(g => `
+      <div class="mini-guest-pill" draggable="true" ondragstart="handleDragStart(event, ${g.rowIndex})">
+        <span><strong>${escapeHtml(g.name)}</strong> (${g.seats}席)</span>
+        <span class="mini-actions">
+          <button class="icon-btn" title="編輯" onclick="openGuestModalByRow(${g.rowIndex})">✎</button>
+          <button class="icon-btn" title="移回未排桌" onclick="assignGuestTable(${g.rowIndex}, '')">✕</button>
+        </span>
+      </div>
+    `).join("");
+
+    card.innerHTML = `
+      <div class="round-visual">
+        ${dotsHtml}
+        <div class="table-center-circle">
+          <h4>${escapeHtml(table.name)}</h4>
+          <div class="table-meta">${escapeHtml(table.category)}</div>
+          <div class="table-count">${usedSeats} / ${table.capacity} 人</div>
+        </div>
+      </div>
+      <div class="table-guest-list">
+        ${listHtml || `<div style="text-align:center; font-size:12px; color:var(--text-muted); padding:4px;">將賓客卡片拖曳至此入座</div>`}
+      </div>
+    `;
+    return card;
+  }
+
+  function handleDragStart(e, rowIndex) {
+    state.draggedRowIndex = rowIndex;
+    e.dataTransfer.setData("text/plain", String(rowIndex));
+  }
+
+  function handleDragOver(e) {
+    e.preventDefault();
+    e.currentTarget.classList.add("drag-over");
+  }
+
+  function handleDragLeave(e) {
+    e.currentTarget.classList.remove("drag-over");
+  }
+
+  function handleDropToTable(e, tableName) {
+    e.preventDefault();
+    e.currentTarget.classList.remove("drag-over");
+    const rowIndex = Number(e.dataTransfer.getData("text/plain")) || state.draggedRowIndex;
+    if (rowIndex) assignGuestTable(rowIndex, tableName);
+  }
+
+  function handleDropToUnseated(e) {
+    e.preventDefault();
+    e.currentTarget.classList.remove("drag-over");
+    const rowIndex = Number(e.dataTransfer.getData("text/plain")) || state.draggedRowIndex;
+    if (rowIndex) assignGuestTable(rowIndex, "");
+  }
+
+  async function assignGuestTable(rowIndex, tableName) {
+    const guest = state.guests.find(g => g.rowIndex === rowIndex);
+    if (!guest || guest.table === tableName) return;
+
+    const prevTable = guest.table;
+    guest.table = tableName;
+    renderAll();
+
+    setSyncStatus("saving", "↻ 同步儲存中...");
+    const res = await apiCall({ action: "assignTable", rowIndex, tableName });
+    if (res.ok) {
+      setSyncStatus("", "● 已即時存回試算表");
+    } else {
+      guest.table = prevTable;
+      renderAll();
+      setSyncStatus("error", "⚠ 儲存失敗，請重試");
+    }
+  }
+
+  function openGuestModalByRow(rowIndex) {
+    const g = state.guests.find(item => item.rowIndex === rowIndex);
+    if (g) openGuestModal(g);
+  }
+
+  function openGuestModal(guest = null) {
+    const select = document.getElementById("gTable");
+    select.innerHTML = `<option value="">（尚未排桌）</option>` +
+      state.tables.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`).join("");
+
+    if (guest) {
+      document.getElementById("guestModalTitle").textContent = "編輯賓客資料";
+      document.getElementById("editRowIndex").value = guest.rowIndex;
+      document.getElementById("gName").value = guest.name;
+      document.getElementById("gSide").value = guest.side;
+      document.getElementById("gCategory").value = guest.category;
+      document.getElementById("gExpected").value = guest.expected;
+      document.getElementById("gSeats").value = guest.seats;
+      document.getElementById("gDiet").value = guest.diet;
+      document.getElementById("gHighChair").value = guest.highChair;
+      document.getElementById("gTable").value = guest.table;
+      document.getElementById("gNote").value = [guest.subNote, guest.note].filter(Boolean).join("｜");
+      document.getElementById("btnDeleteGuest").style.display = "inline-flex";
+    } else {
+      document.getElementById("guestModalTitle").textContent = "新增家宴賓客";
+      document.getElementById("editRowIndex").value = "";
+      document.getElementById("gName").value = "";
+      document.getElementById("gSide").value = "男方";
+      document.getElementById("gCategory").value = "親戚";
+      document.getElementById("gExpected").value = 1;
+      document.getElementById("gSeats").value = 1;
+      document.getElementById("gDiet").value = "一般";
+      document.getElementById("gHighChair").value = "否";
+      document.getElementById("gTable").value = "";
+      document.getElementById("gNote").value = "";
+      document.getElementById("btnDeleteGuest").style.display = "none";
+    }
+    document.getElementById("guestModal").classList.add("open");
+  }
+
+  async function saveGuestForm() {
+    const name = document.getElementById("gName").value.trim();
+    if (!name) return alert("請輸入賓客姓名");
+
+    const guestPayload = {
+      rowIndex: document.getElementById("editRowIndex").value || null,
+      name,
+      side: document.getElementById("gSide").value,
+      category: document.getElementById("gCategory").value,
+      expected: Number(document.getElementById("gExpected").value) || 1,
+      seats: Number(document.getElementById("gSeats").value),
+      diet: document.getElementById("gDiet").value,
+      highChair: document.getElementById("gHighChair").value,
+      table: document.getElementById("gTable").value,
+      note: document.getElementById("gNote").value.trim()
+    };
+
+    closeModal("guestModal");
+    setSyncStatus("saving", "↻ 寫入試算表中...");
+    const res = await apiCall({ action: "saveGuest", guest: guestPayload });
+    if (res.ok) {
+      await loadData();
+    } else {
+      setSyncStatus("error", "⚠ 儲存失敗：" + res.error);
+    }
+  }
+
+  async function deleteCurrentGuest() {
+    const rowIndex = Number(document.getElementById("editRowIndex").value);
+    if (!rowIndex || !confirm("確定要從名單中刪除這位賓客嗎？")) return;
+    closeModal("guestModal");
+    setSyncStatus("saving", "↻ 刪除中...");
+    const res = await apiCall({ action: "deleteGuest", rowIndex });
+    if (res.ok) await loadData();
+  }
+
+  function openAddTableModal() {
+    document.getElementById("tName").value = "";
+    document.getElementById("tCapacity").value = 10;
+    document.getElementById("addTableModal").classList.add("open");
+  }
+
+  async function saveNewTable() {
+    const name = document.getElementById("tName").value.trim();
+    if (!name) return alert("請輸入新桌名稱");
+    closeModal("addTableModal");
+    setSyncStatus("saving", "↻ 新增桌次中...");
+    const res = await apiCall({
+      action: "addTable",
+      name,
+      side: document.getElementById("tSide").value,
+      category: document.getElementById("tCategory").value,
+      capacity: Number(document.getElementById("tCapacity").value) || 10
+    });
+    if (res.ok) {
+      await loadData();
+    } else {
+      alert(res.error || "新增失敗");
+      setSyncStatus("error", "⚠ 新增失敗");
+    }
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+  }
+
+  function escapeHtml(str) {
+    return String(str || "").replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+</script>
+</body>
+</html>
