@@ -790,6 +790,7 @@
     zMain.innerHTML = zGroom.innerHTML = zBride.innerHTML = zReserve.innerHTML = "";
 
     state.tables.forEach(t => {
+      if (t.name === "合計" || t.name.includes("看板") || t.name.startsWith("💡")) return;
       const tableGuests = state.guests.filter(g => g.table === t.name);
       const usedSeats = tableGuests.reduce((sum, g) => sum + (Number(g.seats) || 0), 0);
       const card = buildRoundTableCard(t, tableGuests, usedSeats);
