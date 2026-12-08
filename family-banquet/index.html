@@ -140,6 +140,9 @@
     .sidebar-header { display: flex; justify-content: space-between; align-items: center; }
     .sidebar-header h3 { font-size: 16px; font-weight: 700; }
     .filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-groups { display: flex; flex-direction: column; gap: 8px; }
+    .filter-group { display: flex; align-items: center; gap: 8px; }
+    .filter-label { font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
     .tab-btn {
       padding: 5px 10px; border-radius: 99px; font-size: 12px;
       border: 1px solid var(--border-soft); background: var(--bg-cream);
@@ -279,6 +282,7 @@
     }
     .round-table-card.over-capacity { border-color: #D92D20; background: #FFF8F7; }
     .round-table-card.full-capacity { border-color: var(--sage); }
+    .table-actions { display: flex; justify-content: flex-end; gap: 4px; width: 100%; padding: 2px 2px 0; }
 
     /* 圓桌幾何環繞區 */
     .round-visual {
@@ -422,13 +426,31 @@
       <h3>賓客名單池</h3>
       <span style="font-size:12px; color:var(--text-muted)">電腦拖曳／手機點選桌次</span>
     </div>
-    <div class="filter-tabs" id="filterTabs">
-      <button class="tab-btn active" data-filter="unseated">未排桌</button>
-      <button class="tab-btn" data-filter="all">全部名單</button>
-      <button class="tab-btn" data-filter="男方">男方</button>
-      <button class="tab-btn" data-filter="女方">女方</button>
-      <button class="tab-btn" data-filter="親戚">親戚</button>
-      <button class="tab-btn" data-filter="好友">好友</button>
+    <div class="filter-groups">
+      <div class="filter-group">
+        <span class="filter-label">排位</span>
+        <div class="filter-tabs" id="filterSeated">
+          <button class="tab-btn" data-value="all">全部</button>
+          <button class="tab-btn active" data-value="unseated">未排桌</button>
+          <button class="tab-btn" data-value="seated">已排桌</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">歸屬</span>
+        <div class="filter-tabs" id="filterSide">
+          <button class="tab-btn" data-value="男方">男方</button>
+          <button class="tab-btn" data-value="女方">女方</button>
+        </div>
+      </div>
+      <div class="filter-group">
+        <span class="filter-label">關係</span>
+        <div class="filter-tabs" id="filterCategory">
+          <button class="tab-btn" data-value="親戚">親戚</button>
+          <button class="tab-btn" data-value="好友">好友</button>
+          <button class="tab-btn" data-value="長輩">長輩</button>
+          <button class="tab-btn" data-value="同事">同事</button>
+        </div>
+      </div>
     </div>
     <input type="text" id="searchInput" class="search-input" placeholder="搜尋姓名、關係或備註..." oninput="renderAll()" />
     <div id="guestPool" class="guest-pool"
@@ -558,7 +580,8 @@
 <!-- 擴充新桌次彈窗 -->
 <div class="modal-backdrop" id="addTableModal">
   <div class="modal-card">
-    <h3>擴充新桌次</h3>
+    <h3 id="addTableModalTitle">擴充新桌次</h3>
+    <input type="hidden" id="editTableOldName" value="" />
     <div class="form-group">
       <label>新桌名稱 *</label>
       <input type="text" id="tName" placeholder="例如：男方第4桌、大學好友桌" />
@@ -587,8 +610,9 @@
       <input type="number" id="tCapacity" value="10" min="1" max="20" />
     </div>
     <div class="modal-footer">
+      <button class="btn btn-outline" id="btnDeleteTable" style="display:none; color:#D92D20; border-color:#D92D20; margin-right:auto;" onclick="deleteCurrentTable()">刪除桌子</button>
       <button class="btn btn-outline" onclick="closeModal('addTableModal')">取消</button>
-      <button class="btn btn-primary" onclick="saveNewTable()">新增桌子</button>
+      <button class="btn btn-primary" id="btnSaveTable" onclick="saveNewTable()">新增桌子</button>
     </div>
   </div>
 </div>
@@ -601,7 +625,7 @@
     passcode: sessionStorage.getItem("banquet_passcode") || "",
     guests: [],
     tables: [],
-    filter: "unseated",
+    filters: { seated: "unseated", side: [], category: [] },
     draggedRowIndex: null
   };
 
@@ -611,11 +635,21 @@
       loadData();
     }
 
-    document.querySelectorAll("#filterTabs .tab-btn").forEach(btn => {
+    document.querySelectorAll("#filterSeated .tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll("#filterTabs .tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll("#filterSeated .tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        state.filter = btn.dataset.filter;
+        state.filters.seated = btn.dataset.value;
+        renderAll();
+      });
+    });
+    document.querySelectorAll("#filterSide .tab-btn, #filterCategory .tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const group = btn.closest(".filter-tabs").id === "filterSide" ? state.filters.side : state.filters.category;
+        const v = btn.dataset.value;
+        const i = group.indexOf(v);
+        if (i >= 0) { group.splice(i, 1); btn.classList.remove("active"); }
+        else { group.push(v); btn.classList.add("active"); }
         renderAll();
       });
     });
@@ -700,9 +734,10 @@
     pool.innerHTML = "";
 
     const filtered = state.guests.filter(g => {
-      if (state.filter === "unseated" && g.table) return false;
-      if ((state.filter === "男方" || state.filter === "女方") && g.side !== state.filter) return false;
-      if ((state.filter === "親戚" || state.filter === "好友") && g.category !== state.filter) return false;
+      if (state.filters.seated === "unseated" && g.table) return false;
+      if (state.filters.seated === "seated" && !g.table) return false;
+      if (state.filters.side.length > 0 && !state.filters.side.includes(g.side)) return false;
+      if (state.filters.category.length > 0 && !state.filters.category.some(v => g.category === v || String(g.category || "").startsWith(v + "/"))) return false;
       if (keyword) {
         const text = `${g.name} ${g.subNote} ${g.note} ${g.table}`.toLowerCase();
         if (!text.includes(keyword)) return false;
@@ -820,6 +855,14 @@
       </div>
     `).join("");
 
+    const isSummaryRow = table.name === "合計" || table.name.includes("看板") || table.name.startsWith("💡");
+    const tableActionsHtml = isSummaryRow ? "" : `
+      <div class="table-actions">
+        <button class="icon-btn" title="編輯桌次" onclick="event.stopPropagation(); openEditTableModal(${table.rowIndex})">✎</button>
+        <button class="icon-btn" title="刪除桌子" onclick="event.stopPropagation(); deleteTableByRow(${table.rowIndex})">✕</button>
+      </div>
+    `;
+
     card.innerHTML = `
       <div class="round-visual">
         ${dotsHtml}
@@ -829,6 +872,7 @@
           <div class="table-count">${usedSeats} / ${table.capacity} 人</div>
         </div>
       </div>
+      ${tableActionsHtml}
       <div class="table-guest-list">
         ${listHtml || `<div style="text-align:center; font-size:12px; color:var(--text-muted); padding:4px;">將賓客卡片拖曳至此入座</div>`}
       </div>
@@ -960,29 +1004,97 @@
   }
 
   function openAddTableModal() {
+    document.getElementById("editTableOldName").value = "";
+    document.getElementById("addTableModalTitle").textContent = "擴充新桌次";
     document.getElementById("tName").value = "";
     document.getElementById("tCapacity").value = 10;
+    document.getElementById("btnSaveTable").textContent = "新增桌子";
+    document.getElementById("btnDeleteTable").style.display = "none";
+    document.getElementById("addTableModal").classList.add("open");
+  }
+
+  function setSelectValue(id, value) {
+    const sel = document.getElementById(id);
+    if (![...sel.options].some(o => o.value === value)) {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = value;
+      sel.appendChild(opt);
+    }
+    sel.value = value;
+  }
+
+  function openEditTableModal(rowIndex) {
+    const t = state.tables.find(item => item.rowIndex === rowIndex);
+    if (!t) return;
+    document.getElementById("editTableOldName").value = t.name;
+    document.getElementById("addTableModalTitle").textContent = "編輯桌次";
+    document.getElementById("tName").value = t.name;
+    setSelectValue("tSide", t.side);
+    setSelectValue("tCategory", t.category);
+    document.getElementById("tCapacity").value = t.capacity;
+    document.getElementById("btnSaveTable").textContent = "儲存修改";
+    document.getElementById("btnDeleteTable").style.display = "inline-flex";
     document.getElementById("addTableModal").classList.add("open");
   }
 
   async function saveNewTable() {
     const name = document.getElementById("tName").value.trim();
-    if (!name) return alert("請輸入新桌名稱");
+    if (!name) return alert("請輸入桌子名稱");
+    const capacity = Number(document.getElementById("tCapacity").value) || 10;
+    const side = document.getElementById("tSide").value;
+    const category = document.getElementById("tCategory").value;
+    const oldName = document.getElementById("editTableOldName").value;
+    if (oldName) {
+      const seated = state.guests.filter(g => g.table === oldName).reduce((sum, g) => sum + (Number(g.seats) || 0), 0);
+      if (capacity < seated) return alert(`這桌目前已入座 ${seated} 人，人數上限不能小於 ${seated}`);
+      closeModal("addTableModal");
+      setSyncStatus("saving", "↻ 儲存桌次中...");
+      const res = await apiCall({ action: "updateTable", oldName, table: { name, side, category, capacity } });
+      if (res.ok) {
+        await loadData();
+      } else {
+        alert(res.error || "儲存失敗");
+        setSyncStatus("error", "⚠ 儲存失敗");
+      }
+      return;
+    }
     closeModal("addTableModal");
     setSyncStatus("saving", "↻ 新增桌次中...");
-    const res = await apiCall({
-      action: "addTable",
-      name,
-      side: document.getElementById("tSide").value,
-      category: document.getElementById("tCategory").value,
-      capacity: Number(document.getElementById("tCapacity").value) || 10
-    });
+    const res = await apiCall({ action: "addTable", name, side, category, capacity });
     if (res.ok) {
       await loadData();
     } else {
       alert(res.error || "新增失敗");
       setSyncStatus("error", "⚠ 新增失敗");
     }
+  }
+
+  async function deleteTableByRow(rowIndex) {
+    const t = state.tables.find(item => item.rowIndex === rowIndex);
+    if (!t || t.name === "合計" || t.name.includes("看板")) return;
+    const seated = state.guests.filter(g => g.table === t.name).reduce((sum, g) => sum + (Number(g.seats) || 0), 0);
+    const msg = seated > 0
+      ? `確定要刪除「${t.name}」嗎？這桌已有 ${seated} 人入座，刪除後他們會移回未排桌。`
+      : `確定要刪除「${t.name}」嗎？`;
+    if (!confirm(msg)) return;
+    setSyncStatus("saving", "↻ 刪除桌次中...");
+    const res = await apiCall({ action: "deleteTable", tableName: t.name });
+    if (res.ok) {
+      await loadData();
+    } else {
+      alert(res.error || "刪除失敗");
+      setSyncStatus("error", "⚠ 刪除失敗");
+    }
+  }
+
+  async function deleteCurrentTable() {
+    const oldName = document.getElementById("editTableOldName").value;
+    if (!oldName) return;
+    const t = state.tables.find(item => item.name === oldName);
+    if (!t) return;
+    closeModal("addTableModal");
+    await deleteTableByRow(t.rowIndex);
   }
 
   function closeModal(id) {
