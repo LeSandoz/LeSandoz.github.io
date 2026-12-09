@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>歸台家宴・親友座位安排圖</title>
+  <title>歸台家宴・座位安排</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27%239E4756%27%2F%3E%3Ctext%20x%3D%2732%27%20y%3D%2743%27%20font-size%3D%2734%27%20text-anchor%3D%27middle%27%20fill%3D%27%23fff%27%20font-family%3D%27sans-serif%27%3E%E5%AE%B4%3C%2Ftext%3E%3C%2Fsvg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
   <style>
@@ -343,6 +344,11 @@
       border-color: var(--sage);
       color: var(--sage);
     }
+    .seat-dot.occupied.bride-seat {
+      background: var(--bride-bg);
+      border-color: var(--bride-pink);
+      color: var(--bride-pink);
+    }
 
     /* 圓桌下方入座名單條 */
     .table-guest-list {
@@ -393,7 +399,7 @@
 <!-- 登入驗證畫面 -->
 <div id="loginOverlay">
   <div class="login-box">
-    <h1>歸台家宴・座位規劃圖</h1>
+    <h1>歸台家宴・座位安排</h1>
     <p>在美完婚・回台暖心款待親友<br>資料即時同步至 Google 試算表</p>
     <div class="form-group" id="urlInputGroup" style="display:none;">
       <label>Google Apps Script 網址</label>
@@ -413,15 +419,19 @@
 <header>
   <div class="brand">
     <span class="brand-badge">在美完婚・歸台家宴</span>
-    <h2>親友團聚座位圖</h2>
+    <h2>歸台家宴・座位安排</h2>
   </div>
   <div class="stats-bar">
     <div class="stat-pill">總佔位：<strong id="statTotalSeats">0</strong> 人</div>
     <div class="stat-pill">已入座：<strong id="statSeated">0</strong> 人</div>
     <div class="stat-pill">未排桌：<strong id="statUnseated">0</strong> 人</div>
+    <div class="stat-pill">賓客總數：<strong id="statGuestTotal">0</strong> 位</div>
+    <div class="stat-pill">桌數：<strong id="statTableCount">0</strong> 桌</div>
     <span id="syncStatus" class="sync-status">● 已與試算表同步</span>
+    <button id="retrySyncBtn" class="btn btn-outline btn-sm" style="display:none" onclick="retryLastSync()">↻ 重試同步</button>
     <button class="btn btn-outline btn-sm" onclick="openAddTableModal()">＋ 擴充新桌</button>
     <button class="btn btn-primary btn-sm" onclick="openGuestModal()">＋ 新增賓客</button>
+    <button class="btn btn-outline btn-sm" onclick="handleLogout()">登出</button>
   </div>
 </header>
 
@@ -554,18 +564,15 @@
         <label>飲食需求</label>
         <select id="gDiet">
           <option value="一般">一般</option>
-          <option value="全素/蛋奶素">全素/蛋奶素</option>
+          <option value="全素">全素</option>
+          <option value="蛋奶素">蛋奶素</option>
           <option value="兒童餐">兒童餐</option>
           <option value="不吃牛">不吃牛</option>
           <option value="其他">其他</option>
         </select>
       </div>
       <div class="form-group">
-        <label>需要兒童椅</label>
-        <select id="gHighChair">
-          <option value="否">否</option>
-          <option value="是">是</option>
-        </select>
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-top:26px;"><input type="checkbox" id="gHighChair" style="width:18px; height:18px; accent-color:var(--rosewood);" /> 需要兒童椅</label>
       </div>
     </div>
     <div class="form-group">
@@ -573,8 +580,12 @@
       <select id="gTable"></select>
     </div>
     <div class="form-group">
-      <label>關係細分與備註</label>
-      <input type="text" id="gNote" placeholder="例如：新郎二舅、大學室友、素食1位" />
+      <label>關係細分</label>
+      <input type="text" id="gSubNote" placeholder="例如：新郎二舅、大學室友" />
+    </div>
+    <div class="form-group">
+      <label>備註</label>
+      <input type="text" id="gNote" placeholder="例如：素食1位" />
     </div>
     <div class="modal-footer">
       <button class="btn btn-outline" id="btnDeleteGuest" style="margin-right:auto; color:#B42318; display:none;" onclick="deleteCurrentGuest()">刪除賓客</button>
@@ -633,7 +644,8 @@
     guests: [],
     tables: [],
     filters: { seated: "unseated", side: [], category: [] },
-    draggedRowIndex: null
+    draggedRowIndex: null,
+    lastFailedSync: null
   };
 
   window.addEventListener("DOMContentLoaded", () => {
@@ -666,6 +678,36 @@
     const el = document.getElementById("syncStatus");
     el.className = "sync-status " + (type || "");
     el.textContent = text;
+    if (!type) hideRetry();
+  }
+
+  function armRetry(fn) {
+    state.lastFailedSync = fn;
+    document.getElementById("retrySyncBtn").style.display = "inline-flex";
+  }
+
+  function hideRetry() {
+    state.lastFailedSync = null;
+    const btn = document.getElementById("retrySyncBtn");
+    if (btn) btn.style.display = "none";
+  }
+
+  async function retryLastSync() {
+    const fn = state.lastFailedSync;
+    if (!fn) return;
+    hideRetry();
+    setSyncStatus("saving", "↻ 重新同步中...");
+    await fn();
+  }
+
+  function handleLogout() {
+    state.passcode = "";
+    state.lastFailedSync = null;
+    sessionStorage.removeItem("banquet_passcode");
+    document.getElementById("passcodeInput").value = "";
+    document.getElementById("loginError").textContent = "";
+    document.getElementById("loginOverlay").style.display = "";
+    setSyncStatus("", "● 已與試算表同步");
   }
 
   async function apiCall(payload) {
@@ -733,6 +775,8 @@
     document.getElementById("statTotalSeats").textContent = totalSeats;
     document.getElementById("statSeated").textContent = seated;
     document.getElementById("statUnseated").textContent = unseated;
+    document.getElementById("statGuestTotal").textContent = state.guests.length;
+    document.getElementById("statTableCount").textContent = state.tables.filter(t => t.name !== "合計" && !t.name.includes("看板") && !t.name.startsWith("💡")).length;
   }
 
   function renderGuestPool() {
@@ -846,7 +890,7 @@
       const y = cy + radius * Math.sin(angle);
       const occupant = seatSlots[i];
       if (occupant) {
-        const groomCls = occupant.side === "男方" ? "groom-seat" : (occupant.side === "雙方共同" ? "both-seat" : "");
+        const groomCls = occupant.side === "男方" ? "groom-seat" : (occupant.side === "女方" ? "bride-seat" : (occupant.side === "雙方共同" ? "both-seat" : ""));
         dotsHtml += `<div class="seat-dot occupied ${groomCls}" style="left:${x}px; top:${y}px" title="${escapeHtml(occupant.guest.name)}（點擊編輯）" onclick="openGuestModalByRow(${occupant.guest.rowIndex})">${escapeHtml(occupant.label)}</div>`;
       } else {
         dotsHtml += `<div class="seat-dot" style="left:${x}px; top:${y}px">${i + 1}</div>`;
@@ -925,13 +969,19 @@
     renderAll();
 
     setSyncStatus("saving", "↻ 同步儲存中...");
-    const res = await apiCall({ action: "assignTable", rowIndex, tableName });
+    let res;
+    try {
+      res = await apiCall({ action: "assignTable", rowIndex, tableName });
+    } catch (e) {
+      res = { ok: false };
+    }
     if (res.ok) {
-      setSyncStatus("", "● 已即時存回試算表");
+      await loadData();
     } else {
       guest.table = prevTable;
       renderAll();
       setSyncStatus("error", "⚠ 儲存失敗，請重試");
+      armRetry(() => assignGuestTable(rowIndex, tableName));
     }
   }
 
@@ -954,9 +1004,10 @@
       document.getElementById("gExpected").value = guest.expected;
       document.getElementById("gSeats").value = guest.seats;
       document.getElementById("gDiet").value = guest.diet;
-      document.getElementById("gHighChair").value = guest.highChair;
+      document.getElementById("gHighChair").checked = guest.highChair === "是";
       document.getElementById("gTable").value = guest.table;
-      document.getElementById("gNote").value = [guest.subNote, guest.note].filter(Boolean).join("｜");
+      document.getElementById("gSubNote").value = guest.subNote || "";
+      document.getElementById("gNote").value = guest.note || "";
       document.getElementById("btnDeleteGuest").style.display = "inline-flex";
     } else {
       document.getElementById("guestModalTitle").textContent = "新增家宴賓客";
@@ -967,8 +1018,9 @@
       document.getElementById("gExpected").value = 1;
       document.getElementById("gSeats").value = 1;
       document.getElementById("gDiet").value = "一般";
-      document.getElementById("gHighChair").value = "否";
+      document.getElementById("gHighChair").checked = false;
       document.getElementById("gTable").value = "";
+      document.getElementById("gSubNote").value = "";
       document.getElementById("gNote").value = "";
       document.getElementById("btnDeleteGuest").style.display = "none";
     }
@@ -987,18 +1039,29 @@
       expected: Number(document.getElementById("gExpected").value) || 1,
       seats: Number(document.getElementById("gSeats").value),
       diet: document.getElementById("gDiet").value,
-      highChair: document.getElementById("gHighChair").value,
+      highChair: document.getElementById("gHighChair").checked ? "是" : "否",
       table: document.getElementById("gTable").value,
+      subNote: document.getElementById("gSubNote").value.trim(),
       note: document.getElementById("gNote").value.trim()
     };
 
     closeModal("guestModal");
+    await submitGuestPayload(guestPayload);
+  }
+
+  async function submitGuestPayload(guestPayload) {
     setSyncStatus("saving", "↻ 寫入試算表中...");
-    const res = await apiCall({ action: "saveGuest", guest: guestPayload });
+    let res;
+    try {
+      res = await apiCall({ action: "saveGuest", guest: guestPayload });
+    } catch (e) {
+      res = { ok: false, error: "網路連線失敗" };
+    }
     if (res.ok) {
       await loadData();
     } else {
-      setSyncStatus("error", "⚠ 儲存失敗：" + res.error);
+      setSyncStatus("error", "⚠ 儲存失敗：" + (res.error || "未知錯誤"));
+      armRetry(() => submitGuestPayload(guestPayload));
     }
   }
 
@@ -1007,8 +1070,18 @@
     if (!rowIndex || !confirm("確定要從名單中刪除這位賓客嗎？")) return;
     closeModal("guestModal");
     setSyncStatus("saving", "↻ 刪除中...");
-    const res = await apiCall({ action: "deleteGuest", rowIndex });
-    if (res.ok) await loadData();
+    let res;
+    try {
+      res = await apiCall({ action: "deleteGuest", rowIndex });
+    } catch (e) {
+      res = { ok: false };
+    }
+    if (res.ok) {
+      await loadData();
+    } else {
+      setSyncStatus("error", "⚠ 刪除失敗，請重試");
+      armRetry(() => deleteCurrentGuest());
+    }
   }
 
   function openAddTableModal() {
@@ -1066,6 +1139,7 @@
       } else {
         alert(res.error || "儲存失敗");
         setSyncStatus("error", "⚠ 儲存失敗");
+        armRetry(() => saveNewTable());
       }
       return;
     }
@@ -1077,6 +1151,7 @@
     } else {
       alert(res.error || "新增失敗");
       setSyncStatus("error", "⚠ 新增失敗");
+      armRetry(() => saveNewTable());
     }
   }
 
@@ -1095,6 +1170,7 @@
     } else {
       alert(res.error || "刪除失敗");
       setSyncStatus("error", "⚠ 刪除失敗");
+      armRetry(() => deleteTableByRow(rowIndex));
     }
   }
 
