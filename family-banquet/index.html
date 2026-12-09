@@ -1003,7 +1003,7 @@
       document.getElementById("gCategory").value = guest.category;
       document.getElementById("gExpected").value = guest.expected;
       document.getElementById("gSeats").value = guest.seats;
-      document.getElementById("gDiet").value = guest.diet;
+      setSelectValue("gDiet", guest.diet);
       document.getElementById("gHighChair").checked = guest.highChair === "是";
       document.getElementById("gTable").value = guest.table;
       document.getElementById("gSubNote").value = guest.subNote || "";
