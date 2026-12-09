@@ -457,6 +457,7 @@
         <div class="filter-tabs" id="filterSide">
           <button class="tab-btn" data-value="男方">男方</button>
           <button class="tab-btn" data-value="女方">女方</button>
+          <button class="tab-btn" data-value="雙方共同">雙方共同</button>
         </div>
       </div>
       <div class="filter-group">
@@ -787,7 +788,7 @@
     const filtered = state.guests.filter(g => {
       if (state.filters.seated === "unseated" && g.table) return false;
       if (state.filters.seated === "seated" && !g.table) return false;
-      if (state.filters.side.length > 0 && !state.filters.side.includes(g.side)) return false;
+      if (state.filters.side.length > 0 && !state.filters.side.includes(g.side) && g.side !== "雙方共同") return false;
       if (state.filters.category.length > 0 && !state.filters.category.some(v => g.category === v || String(g.category || "").startsWith(v + "/"))) return false;
       if (keyword) {
         const text = `${g.name} ${g.subNote} ${g.note} ${g.table}`.toLowerCase();
