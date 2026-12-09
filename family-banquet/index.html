@@ -427,6 +427,7 @@
     <div class="stat-pill">未排桌：<strong id="statUnseated">0</strong> 人</div>
     <div class="stat-pill">賓客總數：<strong id="statGuestTotal">0</strong> 位</div>
     <div class="stat-pill">桌數：<strong id="statTableCount">0</strong> 桌</div>
+    <span id="dietStats" style="display:contents"></span>
     <span id="syncStatus" class="sync-status">● 已與試算表同步</span>
     <button id="retrySyncBtn" class="btn btn-outline btn-sm" style="display:none" onclick="retryLastSync()">↻ 重試同步</button>
     <button class="btn btn-outline btn-sm" onclick="openAddTableModal()">＋ 擴充新桌</button>
@@ -778,6 +779,21 @@
     document.getElementById("statUnseated").textContent = unseated;
     document.getElementById("statGuestTotal").textContent = state.guests.length;
     document.getElementById("statTableCount").textContent = state.tables.filter(t => t.name !== "合計" && !t.name.includes("看板") && !t.name.startsWith("💡")).length;
+    const dietOrder = ["全素", "蛋奶素", "兒童餐", "不吃牛"];
+    const dietCounts = {};
+    let highChairCount = 0;
+    state.guests.forEach(g => {
+      const d = (g.diet || "").trim();
+      if (d && d !== "一般" && d !== "其他") dietCounts[d] = (dietCounts[d] || 0) + (Number(g.seats) || 0);
+      if (g.highChair === "是") highChairCount++;
+    });
+    const dietKeys = Object.keys(dietCounts).sort((a, b) => {
+      const ia = dietOrder.indexOf(a), ib = dietOrder.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+    let dietHtml = dietKeys.map(k => `<div class="stat-pill">${k}：<strong>${dietCounts[k]}</strong> 位</div>`).join("");
+    if (highChairCount > 0) dietHtml += `<div class="stat-pill">兒童椅：<strong>${highChairCount}</strong> 張</div>`;
+    document.getElementById("dietStats").innerHTML = dietHtml;
   }
 
   function renderGuestPool() {
